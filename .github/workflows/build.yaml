@@ -37,6 +37,17 @@ jobs:
         with:
           node-version: 24
 
+      - name: Setup Android SDK
+        if: matrix.arch == 'armv8'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'build-tools;37.0.0'
+
+      - name: Add build-tools to PATH
+        if: matrix.arch == 'armv8'
+        shell: bash
+        run: echo "$ANDROID_HOME/build-tools/37.0.0" >> $GITHUB_PATH
+
       - name: Setup Adobe AIR SDK
         uses: joshtynjala/setup-adobe-air-action@v2
         with:
@@ -65,12 +76,22 @@ jobs:
           mv bin/protanki-android.apk bin/protanki-android-${{ steps.getv.outputs.label }}-${{ matrix.tag }}.apk
         timeout-minutes: 1
 
+      - name: Apply glsl precision patch
+        if: matrix.arch == 'armv8'
+        shell: bash
+        run: |
+          export KS_PASS="${{ secrets.CERT_PASS }}"
+          INPUT_APK="bin/protanki-android-${{ steps.getv.outputs.label }}-${{ matrix.tag }}.apk"
+          OUTPUT_APK="bin/protanki-android-${{ steps.getv.outputs.label }}-${{ matrix.tag }}-PATCHED.apk"
+          ./patch-glsl-precision.sh "$INPUT_APK" "$OUTPUT_APK"
+        timeout-minutes: 1
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: protanki-android-${{ matrix.tag }}
           path: bin/*.apk
-          archive: false
+          archive: true
 
   nightly-release:
     needs: build
